@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>XO Tic-Tac-Toe</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.transit/0.9.12/jquery.transit.min.js"></script>
+
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap");
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background: #2c3e50;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        font-family: "Orbitron", sans-serif;
+      }
+
+      h1 {
+        color: #ecf0f1;
+        font-size: 2em;
+        margin-bottom: 25px;
+        letter-spacing: 4px;
+      }
+
+      /* Flip card turn indicator */
+      .flip-container {
+        perspective: 600px;
+        margin-bottom: 25px;
+      }
+
+      .flipper {
+        width: 70px;
+        height: 70px;
+        position: relative;
+        transform-style: preserve-3d;
+        transition: transform 0.6s;
+      }
+
+      .flipper.flipped {
+        transform: rotateY(180deg);
+      }
+
+      .front,
+      .back {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        backface-visibility: hidden;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2em;
+        font-weight: bold;
+        color: white;
+      }
+
+      .front {
+        background: #e74c3c;
+      }
+      .back {
+        background: #3498db;
+        transform: rotateY(180deg);
+      }
+
+      /* Board */
+      #board {
+        width: 300px;
+        min-height: 300px;
+        position: relative;
+        font-size: 0;
+        text-align: center;
+      }
+
+      .field {
+        width: 90px;
+        height: 90px;
+        background: #ecf0f1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        cursor: pointer;
+        vertical-align: top;
+        transition: background 0.2s;
+      }
+
+      .hover-field:hover {
+        background: #bdc3c7;
+      }
+
+      /* Winner screen */
+      #result-screen {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+      }
+
+      #result-icon {
+        width: 120px;
+        height: 120px;
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+
+      .result-x {
+        background: rgba(231, 76, 60, 0.2);
+        border: 3px solid #e74c3c;
+      }
+      .result-o {
+        background: rgba(52, 152, 219, 0.2);
+        border: 3px solid #3498db;
+      }
+      .result-draw {
+        background: rgba(236, 240, 241, 0.15);
+        border: 3px solid #ecf0f1;
+      }
+
+      #result-text {
+        font-size: 1.6em;
+        color: #ecf0f1;
+        letter-spacing: 3px;
+        animation: fadeUp 0.5s ease 0.2s both;
+      }
+
+      #result-sub {
+        font-size: 0.75em;
+        color: #95a5a6;
+        letter-spacing: 2px;
+        animation: fadeUp 0.5s ease 0.35s both;
+      }
+
+      #restart-btn {
+        margin-top: 10px;
+        padding: 14px 36px;
+        background: #e74c3c;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-family: "Orbitron", sans-serif;
+        font-size: 0.85em;
+        letter-spacing: 2px;
+        cursor: pointer;
+        transition:
+          background 0.2s,
+          transform 0.1s;
+        animation: fadeUp 0.5s ease 0.5s both;
+      }
+
+      #restart-btn:hover {
+        background: #c0392b;
+        transform: scale(1.05);
+      }
+
+      @keyframes popIn {
+        from {
+          transform: scale(0) rotate(-20deg);
+          opacity: 0;
+        }
+        to {
+          transform: scale(1) rotate(0deg);
+          opacity: 1;
+        }
+      }
+
+      @keyframes fadeUp {
+        from {
+          transform: translateY(20px);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0);
+          opacity: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>TIC · TAC · TOE</h1>
+
+    <div class="flip-container">
+      <div class="flipper">
+        <div class="front">X</div>
+        <div class="back">O</div>
+      </div>
+    </div>
+
+    <div id="board"></div>
+
+    <div id="result-screen">
+      <div id="result-icon"></div>
+      <div id="result-text"></div>
+      <div id="result-sub"></div>
+      <button id="restart-btn">PLAY AGAIN</button>
+    </div>
+
+    <script>
+      var currentTurn = "X";
+      var turnNumber = 0;
+
+      var svgX =
+        "<svg class='cross' viewBox='0 0 100 100' width='55' height='55' xmlns='http://www.w3.org/2000/svg'>" +
+        "<line x1='15' y1='15' x2='85' y2='85' stroke='#e74c3c' stroke-width='14' stroke-linecap='round'/>" +
+        "<line x1='85' y1='15' x2='15' y2='85' stroke='#e74c3c' stroke-width='14' stroke-linecap='round'/>" +
+        "</svg>";
+
+      var svgO =
+        "<svg class='circle' viewBox='0 0 100 100' width='55' height='55' xmlns='http://www.w3.org/2000/svg'>" +
+        "<circle cx='50' cy='50' r='33' stroke='#3498db' stroke-width='14' fill='none'/>" +
+        "</svg>";
+
+      var bigSvgX =
+        "<svg viewBox='0 0 100 100' width='80' height='80' xmlns='http://www.w3.org/2000/svg'>" +
+        "<line x1='15' y1='15' x2='85' y2='85' stroke='#e74c3c' stroke-width='14' stroke-linecap='round'/>" +
+        "<line x1='85' y1='15' x2='15' y2='85' stroke='#e74c3c' stroke-width='14' stroke-linecap='round'/>" +
+        "</svg>";
+
+      var bigSvgO =
+        "<svg viewBox='0 0 100 100' width='80' height='80' xmlns='http://www.w3.org/2000/svg'>" +
+        "<circle cx='50' cy='50' r='33' stroke='#3498db' stroke-width='14' fill='none'/>" +
+        "</svg>";
+
+      function generateFields() {
+        for (var i = 0; i < 9; i++) {
+          $("#board").append(
+            "<div class='field hover-field' id='nr" + i + "'></div>",
+          );
+          var fieldI = $("#nr" + i);
+
+          if (i == 0 || i == 3 || i == 6) fieldI.css("margin-left", "5px");
+          if (i >= 3 && i <= 8) fieldI.css("margin-top", "15px");
+
+          fieldI.click(chooseField);
+        }
+      }
+
+      generateFields();
+
+      function chooseField() {
+        if ($(this).find("svg").length > 0) return;
+
+        if (currentTurn == "X") {
+          $(this).html(svgX);
+          currentTurn = "O";
+        } else {
+          $(this).html(svgO);
+          currentTurn = "X";
+        }
+
+        $(this).css({ opacity: 0 });
+        $(this).removeClass("hover-field");
+        $(this).transition({ opacity: 1 }, 300, "in-out");
+
+        turnNumber++;
+        $(".flipper").toggleClass("flipped");
+        $(this).off("click");
+
+        var result = checkIfWin();
+        if (result != null) {
+          endOfGame(result);
+        }
+      }
+
+      function checkIfWin() {
+        var winConditions = [
+          ["nr0", "nr1", "nr2"],
+          ["nr3", "nr4", "nr5"],
+          ["nr6", "nr7", "nr8"],
+          ["nr0", "nr3", "nr6"],
+          ["nr1", "nr4", "nr7"],
+          ["nr2", "nr5", "nr8"],
+          ["nr0", "nr4", "nr8"],
+          ["nr2", "nr4", "nr6"],
+        ];
+
+        for (var x in winConditions) {
+          var f1 = $("#" + winConditions[x][0] + " > svg").attr("class");
+          var f2 = $("#" + winConditions[x][1] + " > svg").attr("class");
+          var f3 = $("#" + winConditions[x][2] + " > svg").attr("class");
+
+          if (f1 && f2 && f3 && f1 === f2 && f2 === f3) {
+            return f1;
+          }
+        }
+
+        var fieldsOnBoard = [
+          "nr0",
+          "nr1",
+          "nr2",
+          "nr3",
+          "nr4",
+          "nr5",
+          "nr6",
+          "nr7",
+          "nr8",
+        ];
+        var full = true;
+        for (var z in fieldsOnBoard) {
+          if ($("#" + fieldsOnBoard[z] + " > svg").attr("class") == undefined) {
+            full = false;
+            break;
+          }
+        }
+        if (full) return "draw";
+
+        return null;
+      }
+
+      function endOfGame(result) {
+        $(".field").off("click");
+
+        setTimeout(function () {
+          $("#board").transition({ scale: 0, opacity: 0 }, 400, function () {
+            $("#board").hide();
+            $(".flip-container").hide();
+
+            if (result === "cross") {
+              $("#result-icon").html(bigSvgX).attr("class", "result-x");
+              $("#result-text").text("X WINS!");
+              $("#result-sub").text("PLAYER X TAKES THE ROUND");
+            } else if (result === "circle") {
+              $("#result-icon").html(bigSvgO).attr("class", "result-o");
+              $("#result-text").text("O WINS!");
+              $("#result-sub").text("PLAYER O TAKES THE ROUND");
+            } else {
+              $("#result-icon")
+                .html(
+                  "<svg viewBox='0 0 100 100' width='80' height='80' xmlns='http://www.w3.org/2000/svg'>" +
+                    "<text x='50' y='68' text-anchor='middle' font-size='55' fill='#ecf0f1' font-family='sans-serif'>?</text>" +
+                    "</svg>",
+                )
+                .attr("class", "result-draw");
+              $("#result-text").text("IT'S A DRAW!");
+              $("#result-sub").text("NO WINNER THIS TIME");
+            }
+
+            // Re-trigger animations by cloning
+            var rs = $("#result-screen");
+            rs.css("display", "flex");
+          });
+        }, 500);
+
+        $("#restart-btn")
+          .off("click")
+          .on("click", function () {
+            resetBoard();
+          });
+      }
+
+      function resetBoard() {
+        currentTurn = "X";
+        turnNumber = 0;
+
+        $("#result-screen").hide();
+        $(".flip-container").show();
+        $(".flipper").removeClass("flipped");
+
+        $("#board").show().css({ scale: 0, opacity: 0 });
+        $("#board").children().remove();
+        generateFields();
+        $("#board").transition({ scale: 1, opacity: 1 }, 400);
+      }
+    </script>
+  </body>
+</html>
